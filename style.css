@@ -118,6 +118,7 @@ footer p { margin: 0; color: #819088; font-size: 11px; line-height: 1.5; }
 .mobile-dock { flex: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; padding: 7px 8px max(8px, env(safe-area-inset-bottom)); border-top: 1px solid #dce3dd; background: #f9fbf8; }
 .mobile-dock button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 53px; padding: 5px 2px; border: 0; border-radius: 11px; background: transparent; color: #52675b; font-size: 11px; font-weight: 650; touch-action: manipulation; }
 .mobile-dock button:active { background: #e0eee4; }
+.mobile-dock button.active { background: #e0eee4; color: #276748; }
 .mobile-dock svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .mobile-dock circle { fill: #f9fbf8; }
 .mobile-dock .mobile-export { color: #fff; background: #357d60; }
@@ -136,9 +137,15 @@ footer p { margin: 0; color: #819088; font-size: 11px; line-height: 1.5; }
 .mobile-sheet .range-setting { grid-template-columns: 65px minmax(0, 1fr) 43px; }
 .mobile-sheet .range-setting input, .mobile-sheet .zoom-row input { min-height: 40px; min-width: 0; }
 .mobile-sheet .position-button { min-height: 44px; }
-.mobile-photo-tools { padding-top: 7px; margin-top: 16px; border-top: 1px solid #e6ece5; }
-.mobile-photo-tools .zoom-row { margin: 0 0 8px; }
-.mobile-photo-tools .button { min-height: 40px; }
+.mobile-adjust { flex: none; margin: 0 10px 4px; padding: 4px 10px; border: 1px solid #d7e2d9; border-radius: 12px; background: #f9fbf8; }
+.mobile-adjust-heading { display: flex; align-items: center; gap: 3px; min-height: 40px; }
+.mobile-adjust-heading h2 { flex: 1; margin: 0; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.mobile-adjust-action { display: inline-flex; justify-content: center; align-items: center; min-height: 40px; padding: 4px 7px; border: 0; border-radius: 7px; background: transparent; color: #357d60; font-size: 12px; white-space: nowrap; cursor: pointer; }
+.mobile-adjust-action:active { background: #e0eee4; }
+.mobile-adjust-zoom { display: flex; align-items: center; gap: 7px; min-height: 44px; }
+.mobile-adjust-zoom button { flex: none; min-width: 40px; min-height: 44px; padding: 0; border: 1px solid #d7e2d9; border-radius: 8px; background: #fff; color: #357d60; font-size: 22px; touch-action: manipulation; }
+.mobile-adjust-zoom input { flex: 1; min-width: 0; min-height: 44px; accent-color: #3a8a65; }
+.mobile-adjust-zoom output { width: 43px; flex: none; color: #527b62; font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
 .export-sheet #export-controls { display: block; margin: 14px 0; }
 .export-sheet .export-options { justify-content: space-between; margin-bottom: 16px; }
 .export-sheet .export-options select { min-height: 44px; font-size: 16px; }
@@ -151,6 +158,8 @@ footer p { margin: 0; color: #819088; font-size: 11px; line-height: 1.5; }
 .crop-mount .section-heading { display: none; }
 .crop-mount .toolbar { flex: none; gap: 6px; margin-bottom: 10px; }
 .crop-mount .toolbar .button { display: inline-flex; align-items: center; min-height: 44px; }
+.crop-mount .toolbar label.button-primary { border-color: #d6ded8; background: #fff; color: #37413d; }
+.crop-mount #draw-crop.active { border-color: #357d60; background: #357d60; color: #fff; }
 .crop-mount .image-well { flex: 1; min-height: 0; max-height: none; align-items: center; overflow: hidden; }
 .crop-mount .meta-line { flex: none; font-size: 10px; overflow-wrap: anywhere; }
 .crop-mount .hint { flex: none; margin-top: 6px; font-size: 11px; }
@@ -177,3 +186,8 @@ footer p { margin: 0; color: #819088; font-size: 11px; line-height: 1.5; }
 
 .sheet-error { flex: none; margin: 10px 16px 0; color: #b34b40; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
 .sheet-error:empty { display: none; }
+
+@media (max-height: 500px) and (min-width: 600px) {
+  .mobile-adjust { display: flex; align-items: center; gap: 16px; }
+  .mobile-adjust-heading, .mobile-adjust-zoom { flex: 1; min-width: 0; }
+}

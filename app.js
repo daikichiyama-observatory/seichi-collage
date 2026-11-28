@@ -21,14 +21,18 @@ const mobile = {
   stage: $("mobile-stage"), board: $("mobile-board"), canvas: $("mobile-canvas"),
   animeEmpty: $("mobile-anime-empty"), photoEmpty: $("mobile-photo-empty"),
   anime: $("mobile-anime"), photo: $("mobile-photo"), layout: $("mobile-layout"),
+  animeLabel: $("mobile-anime-label"), photoLabel: $("mobile-photo-label"),
   layoutLabel: $("mobile-layout-label"), layoutIcon: $("mobile-layout-icon"),
   settings: $("mobile-settings"), export: $("mobile-export"),
   hint: $("mobile-hint"), status: $("mobile-status"), outputSize: $("mobile-export-size"),
   zoom: $("mobile-zoom"), zoomValue: $("mobile-zoom-value"), resetPhoto: $("mobile-reset-photo"),
+  photoTools: $("mobile-photo-tools"), photoDone: $("mobile-photo-done"),
+  zoomIn: $("mobile-zoom-in"), zoomOut: $("mobile-zoom-out"),
   cropSheet: $("crop-sheet"), settingsSheet: $("settings-sheet"), exportSheet: $("export-sheet"),
 };
 let mobileSpec = null;
 let lastMobilePhotoGesture = -Infinity;
+let photoAdjustOpen = false;
 
 const state = {
   anime: null,
@@ -118,7 +122,10 @@ async function importFile(role, file) {
     }
     refreshAll();
     setStatus(`${role === "anime" ? "动画图" : "实景图"}已导入：${source.width} × ${source.height} px`);
-    if (role === "anime" && mobileQuery.matches) openSheet(mobile.cropSheet);
+    if (mobileQuery.matches) {
+      if (role === "anime") openSheet(mobile.cropSheet);
+      else setPhotoAdjustOpen(true);
+    }
   } catch (error) {
     if (serial === state.loadSerial[role]) setStatus(error.message, true);
   }
@@ -171,14 +178,19 @@ setupDrop(els.photoDrop, els.photoInput, "photo");
 function fullCrop() {
   if (!state.anime) return;
   state.crop = { x: 0, y: 0, w: state.anime.width, h: state.anime.height };
-  setDrawMode(false);
+  setDrawMode(mobileQuery.matches);
   refreshAll();
 }
 
 function setDrawMode(value) {
   state.drawMode = value;
-  els.drawCrop.textContent = value ? "在图片上拖出区域…" : "框选区域";
+  els.drawCrop.textContent = value ? "拖动框选区域…" : "框选区域";
+  els.drawCrop.setAttribute("aria-pressed", String(value));
+  els.drawCrop.classList.toggle("active", value);
   els.animeCanvas.classList.toggle("drawing", value);
+  $("anime-edit-hint").textContent = mobileQuery.matches
+    ? value ? "在图片上拖出要保留的部分；完成框选后，可拖动选区或四角继续调整。" : "拖动选区移动，拖动四角调整大小；点“框选区域”可以重新裁剪。"
+    : "点击“框选区域”后在图上拖出选区；拖动选区可移动，拖动四角可调整。";
 }
 
 els.drawCrop.addEventListener("click", () => setDrawMode(!state.drawMode));
@@ -328,11 +340,12 @@ function setPhotoZoom(next, focalPoint, render = true) {
 }
 
 els.photoZoom.addEventListener("input", () => setPhotoZoom(Number(els.photoZoom.value)));
-els.resetPhoto.addEventListener("click", () => {
+function resetPhoto() {
   resetPhotoView();
   renderPhoto();
   renderPreview();
-});
+}
+els.resetPhoto.addEventListener("click", resetPhoto);
 
 function photoPoint(event, canvas) {
   const frame = getFrame();
@@ -637,7 +650,20 @@ function renderMobile() {
   mobile.layout.setAttribute("aria-label", horizontal ? "切换为上下拼接" : "切换为左右拼接");
   mobile.zoom.disabled = !state.photo;
   mobile.resetPhoto.disabled = !state.photo;
-  mobile.hint.textContent = state.anime && state.photo ? "点动画图裁切 · 实景图单指移动、双指缩放" : state.anime ? "选择实景照片，开始对照取景" : state.photo ? "选择动画或漫画，作为对照画面" : "选两张图片，直接在这里对照取景";
+  mobile.zoomIn.disabled = !state.photo || state.photoZoom >= 6;
+  mobile.zoomOut.disabled = !state.photo || state.photoZoom <= 1;
+  mobile.animeLabel.textContent = state.anime ? "裁剪动画" : "选择动画";
+  mobile.photoLabel.textContent = state.photo ? "调整实景" : "选择实景";
+  mobile.anime.setAttribute("aria-label", state.anime ? "裁剪动画或漫画图片" : "选择动画或漫画图片");
+  mobile.photo.setAttribute("aria-label", state.photo ? "展开或收起实景取景工具" : "选择实景照片");
+  const frame = getFrame();
+  const size = photoDrawSize(frame);
+  const canMove = size && (size.width - frame.width > 1 || size.height - frame.height > 1);
+  mobile.hint.textContent = state.anime && state.photo
+    ? photoAdjustOpen
+      ? canMove ? "拖动实景图调整取景；可用滑杆或双指缩放" : "先用滑杆或“＋”放大，再拖动实景图调整取景"
+      : "底部可裁剪动画、调整实景；画布支持拖动和双指缩放"
+    : state.anime ? "选择实景照片，开始对照取景" : state.photo ? "选择动画或漫画，作为对照画面" : "选两张图片，直接在这里对照取景";
 }
 
 function refreshAll() {
@@ -732,10 +758,24 @@ els.exportJpeg.addEventListener("click", () => exportImage("image/jpeg"));
 els.shareJpeg.addEventListener("click", () => exportImage("image/jpeg", true));
 els.exportSizeMode.addEventListener("change", renderPreview);
 
+function setPhotoAdjustOpen(value) {
+  photoAdjustOpen = !!value && !!state.photo;
+  if (!photoAdjustOpen && mobile.photoTools.contains(document.activeElement)) mobile.photo.focus({ preventScroll: true });
+  mobile.photoTools.classList.toggle("hidden", !photoAdjustOpen);
+  mobile.photo.classList.toggle("active", photoAdjustOpen);
+  mobile.photo.setAttribute("aria-expanded", String(photoAdjustOpen));
+  renderPreview();
+}
+
 function openSheet(sheet) {
   if (!mobileQuery.matches) return;
   for (const other of [mobile.cropSheet, mobile.settingsSheet, mobile.exportSheet]) {
     if (other !== sheet && other.open) other.close();
+  }
+  if (sheet === mobile.cropSheet && state.anime) {
+    const c = state.crop;
+    const full = c.x === 0 && c.y === 0 && c.w === state.anime.width && c.h === state.anime.height;
+    setDrawMode(full);
   }
   if (!sheet.open) sheet.showModal();
   requestAnimationFrame(refreshAll);
@@ -746,8 +786,10 @@ for (const button of document.querySelectorAll("[data-close-sheet]")) {
 }
 for (const sheet of [mobile.cropSheet, mobile.settingsSheet, mobile.exportSheet]) {
   sheet.addEventListener("close", () => {
-    finishAnimeDrag();
-    setDrawMode(false);
+    if (sheet === mobile.cropSheet && !sheet.open) {
+      finishAnimeDrag();
+      setDrawMode(false);
+    }
     refreshAll();
   });
   sheet.addEventListener("click", (event) => {
@@ -771,6 +813,8 @@ function updateMobileLayout() {
     if (sheet.open) sheet.close();
   }
   document.body.classList.toggle("mobile-layout", mobileQuery.matches);
+  if (!mobileQuery.matches) setPhotoAdjustOpen(false);
+  setDrawMode(false);
   for (const panel of panelMounts) {
     if (mobileQuery.matches) panel.mount.append(panel.node);
     else panel.home.after(panel.node);
@@ -781,7 +825,8 @@ function updateMobileLayout() {
 mobile.animeEmpty.addEventListener("click", () => els.animeInput.click());
 mobile.photoEmpty.addEventListener("click", () => els.photoInput.click());
 mobile.anime.addEventListener("click", () => state.anime ? openSheet(mobile.cropSheet) : els.animeInput.click());
-mobile.photo.addEventListener("click", () => els.photoInput.click());
+mobile.photo.addEventListener("click", () => state.photo ? setPhotoAdjustOpen(!photoAdjustOpen) : els.photoInput.click());
+mobile.photoDone.addEventListener("click", () => setPhotoAdjustOpen(false));
 mobile.settings.addEventListener("click", () => openSheet(mobile.settingsSheet));
 mobile.export.addEventListener("click", () => openSheet(mobile.exportSheet));
 mobile.layout.addEventListener("click", () => {
@@ -789,7 +834,9 @@ mobile.layout.addEventListener("click", () => {
   setPosition(next);
 });
 mobile.zoom.addEventListener("input", () => setPhotoZoom(Number(mobile.zoom.value)));
-mobile.resetPhoto.addEventListener("click", () => els.resetPhoto.click());
+mobile.resetPhoto.addEventListener("click", resetPhoto);
+mobile.zoomIn.addEventListener("click", () => setPhotoZoom(state.photoZoom * 1.1));
+mobile.zoomOut.addEventListener("click", () => setPhotoZoom(state.photoZoom / 1.1));
 mobile.canvas.addEventListener("click", (event) => {
   if (performance.now() - lastMobilePhotoGesture < 350) return;
   const role = mobileRoleAt(event);
